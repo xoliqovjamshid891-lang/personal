@@ -39,6 +39,11 @@ func isToken(name []byte) bool {
 	}
 	return true
 }
+func (h Headers) Replace(name, value string) {
+	m := strings.ToLower(name)
+
+	h.header[m] = fmt.Sprintf("%s,%s", name, value)
+}
 func (h Headers) Set(name, value string) {
 	m := strings.ToLower(name)
 

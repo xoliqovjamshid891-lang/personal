@@ -2,6 +2,7 @@ package request
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -131,6 +132,7 @@ var ERROR_MALFORMED_REQUEST_LINE = fmt.Errorf("malformed request-line")
 var ERROR_UNSAPPORTED_HTTP_VERSION = fmt.Errorf("Unsapported http version")
 var ERROR_REQUEST_IN_ERROR_STATE = fmt.Errorf("request in error state")
 var ERROR_INVALIT_CONTENT_LENGHT = fmt.Errorf("invalit content lenght ")
+var ERROR_INCOMPLETE_BODY = fmt.Errorf("incomplete body")
 var SEPARATOR = []byte("\r\n")
 
 func parseRequestLine(b []byte) (*RequestLine, int, error) {
@@ -168,10 +170,8 @@ func RequestFromReader(reader io.Reader) (*Request, error) {
 			copy(bigbuf, buf)
 			buf = bigbuf
 		}
-		n, err := reader.Read(buf[buflen:])
-		if err != nil {
-			return nil, err
-		}
+		n, Readerr := reader.Read(buf[buflen:])
+
 		buflen += n
 		readN, err := request.parse(buf[:buflen])
 		if err != nil {
@@ -179,6 +179,19 @@ func RequestFromReader(reader io.Reader) (*Request, error) {
 		}
 		copy(buf, buf[readN:buflen])
 		buflen -= readN
+		if !request.done() {
+			if errors.Is(Readerr, io.EOF) {
+				return nil, ERROR_INCOMPLETE_BODY
+			}
+		}
+		if Readerr != nil {
+
+			if errors.Is(Readerr, io.EOF) {
+				return request, nil
+			} else {
+				return nil, Readerr
+			}
+		}
 	}
 	return request, nil
 }

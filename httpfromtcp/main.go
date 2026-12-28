@@ -3,32 +3,37 @@ package main
 import (
 	"fmt"
 	"log"
-	"net"
+	"os"
+	"os/signal"
 	"personal/httpfromtcp/internal/request"
+	"personal/httpfromtcp/internal/respons"
+	"personal/httpfromtcp/internal/router"
+	"personal/httpfromtcp/internal/server"
+	"syscall"
 )
 
 func main() {
-	listener, err := net.Listen("tcp", ":8080")
-	if err != nil {
-		log.Fatalf("error %s", err)
-	}
-	for {
-		conn, err := listener.Accept()
-		if err != nil {
-			log.Fatalf("error:%s\n", err)
-		}
-		defer conn.Close()
-		rl, err := request.RequestFromReader(conn)
-		if err != nil {
-			log.Fatalf("error: %s\n", err)
-		}
-		fmt.Printf("-Method: %s\n", rl.RequestLine.Method)
-		fmt.Printf("-Target: %s\n", rl.RequestLine.RequestTarget)
-		fmt.Printf("-Version: %s\n", rl.RequestLine.HttpVersion)
-		fmt.Printf("-Body: %s\n", rl.Body)
-		rl.Header.Foreach(func(n, v string) {
-			fmt.Printf("-%s: %s", n, v)
-		})
-	}
+	var port uint16
+	port = 8080
+	r := router.NewRouter()
+	r.Add("GET", "/videos", videolar)
+	r.Add("GET", "/login", login)
+	server, err := server.Serve(port, r.Handle)
 
+	if err != nil {
+		log.Fatalf("this  %d is busy", port)
+	}
+	defer server.Close()
+
+	sigChan := make(chan os.Signal, 1)
+	signal.Notify(sigChan, syscall.SIGINT)
+	s := <-sigChan
+	fmt.Println("signal keldi:", s)
+
+}
+func videolar(w *respons.Writer, r *request.Request) {
+	w.WriteText(respons.StatusOk, "salom")
+}
+func login(w *respons.Writer, r *request.Request) {
+	w.WriteText(respons.StatusBadRequest, "video mavjud emas")
 }
